@@ -18,7 +18,7 @@ const killmailCache = require("../state/killmailCache");
 const killmailResolver = require("../core/killmailResolver");
 const killLocator = require("../core/killLocator");
 const coldGate = require("../middleware/lookupGate");
-const zkillLimit = require("../middleware/zkillLimit");
+const archiveLimit = require("../middleware/archiveLimit");
 const turnstile = require("../middleware/turnstile");
 const {
   requestMeta,
@@ -153,9 +153,6 @@ function startWebServer(esi, statsManager, sharedState, getProcessor) {
 
   app.use(express.json());
 
-  // -------------------------------------------------------------------------
-  // GET /api/kill/:killID  and  /api/kill/:date/:killID
-  // -------------------------------------------------------------------------
   async function handleKillDetail(req, res) {
     const id = parseInt(req.params.killID);
     if (!Number.isFinite(id) || id <= 0) {
@@ -165,20 +162,17 @@ function startWebServer(esi, statsManager, sharedState, getProcessor) {
     const isBot = helpers.isBot(req);
     logKillEntry(req, id, isBot);
 
-    // Gate: bots only get whale kills
     if (isBot && !(await hashCache.isWhale(id, WHALE_THRESHOLD))) {
       console.warn(`[KILL API] BOT GATE kill=${id}`);
       res.set("Cache-Control", "no-store");
       return res.status(410).json({ error: "Unavailable" });
     }
 
-    // Locate: date from the URL, otherwise look locally
     let located = req.params.date
       ? { date: req.params.date, hash: null }
       : await killLocator.findKillLocally(id);
 
-    // Failover: not known locally, so gate it, then ask zKill.
-    // Order matters: bot check -> Turnstile -> rate limit -> zKill.
+
     if (!located) {
       if (isBot) {
         console.warn(`[KILL API] BOT GATE kill=${id} no date`);
@@ -192,10 +186,10 @@ function startWebServer(esi, statsManager, sharedState, getProcessor) {
         return res.status(428).json({ error: "Challenge required." });
       }
 
-      if (!zkillLimit.tryTake()) {
+      if (!archiveLimit.tryTake()) {
         console.warn(`[KILL API] FAILOVER LIMIT kill=${id}`);
         res.set("Cache-Control", "no-store");
-        res.set("Retry-After", "30");
+        res.set("Retry-After", "60");
         return res.status(503).json({ error: "Archive busy — retry shortly." });
       }
 
@@ -208,7 +202,6 @@ function startWebServer(esi, statsManager, sharedState, getProcessor) {
 
     const { date, hash: recoveredHash } = located;
 
-    // Serve a stored response for past days if we have one
     const isToday = date === helpers.todayUTC();
     if (!isToday) {
       const cached = await r2
@@ -221,7 +214,6 @@ function startWebServer(esi, statsManager, sharedState, getProcessor) {
       }
     }
 
-    // Resolve and send
     try {
       const hash =
         recoveredHash ||
@@ -258,11 +250,6 @@ function startWebServer(esi, statsManager, sharedState, getProcessor) {
     }
   }
 
-  // -------------------------------------------------------------------------
-  // GET /api/kills/:date
-  // -------------------------------------------------------------------------
-
-  // Turns one [killID, value] shard entry into a kill summary, or null.
   async function summariseKill([killID, value]) {
     try {
       const hash = typeof value === "object" ? value.hash : value;
@@ -352,17 +339,11 @@ function startWebServer(esi, statsManager, sharedState, getProcessor) {
     }
   }
 
-  // -------------------------------------------------------------------------
-  // Route mounts (order is the same as the original file)
-  // -------------------------------------------------------------------------
-
-  // Kill routes
   app.use(require("../routes/ogRoutes")(esi));
   app.get("/api/kill/:killID", withColdGate(handleKillDetail, isHotKill));
   app.get("/api/kill/:date/:killID", withColdGate(handleKillDetail, isHotKill));
   app.get("/api/kills/:date", withColdGate(handleKillsByDate, isTodayLog));
 
-  // Ticker page may be framed by the main site
   app.use("/ticker.html", (req, res, next) => {
     res.removeHeader("X-Frame-Options");
     res.setHeader(
@@ -372,19 +353,14 @@ function startWebServer(esi, statsManager, sharedState, getProcessor) {
     next();
   });
 
-  // Other route modules
   app.use(require("../routes/sitemapRoutes")());
   app.use(require("../routes/entityRoutes")(esi));
   app.use(require("../routes/statsRoutes")(esi));
   app.use(require("../routes/adminRoutes")(getProcessor));
 
-  // Static files and root redirect
   app.use(express.static(PUBLIC_DIR));
   app.get("/", (req, res) => res.redirect(301, "https://socketkill.com"));
 
-  // -------------------------------------------------------------------------
-  // Socket rooms
-  // -------------------------------------------------------------------------
   io.on("connection", (socket) => {
     console.log(`Client connected to Web Socket Stream: ${socket.id}`);
 
@@ -404,15 +380,9 @@ function startWebServer(esi, statsManager, sharedState, getProcessor) {
     });
   });
 
-  // -------------------------------------------------------------------------
-  // Background refreshes
-  // -------------------------------------------------------------------------
   startRefresh("PLEX", plexRate, 12 * HOUR_MS);
   startRefresh("NPC", npcKills, HOUR_MS);
 
-  // -------------------------------------------------------------------------
-  // Listen
-  // -------------------------------------------------------------------------
   server
     .listen(PORT, () => {
       console.log(`Web Module Loaded on ${PORT}`);
