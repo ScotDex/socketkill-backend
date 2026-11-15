@@ -90,12 +90,11 @@ async function recoverFromArchive(id) {
   }
 }
 
-// Archive first, zKill only if the archive has nothing.
-// Same return shape as recoverFromZkill, so the caller doesn't change.
-//
-// NOT GATED. Callers must pass the bot check, Turnstile and zkillLimit first.
 async function recoverOldKill(id) {
-  return (await recoverFromArchive(id)) ?? recoverFromZkill(id);
+  const found = await recoverFromArchive(id);
+  if (found) return found;
+  console.log(`[KILL API] Archive miss ${id}`);
+  return { error: "Kill not found in archive." };
 }
 
-module.exports = { findKillLocally, recoverFromZkill, recoverFromArchive, recoverOldKill };
+module.exports = { findKillLocally, recoverFromArchive, recoverOldKill };

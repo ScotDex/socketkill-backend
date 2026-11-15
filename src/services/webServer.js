@@ -182,6 +182,7 @@ function startWebServer(esi, statsManager, sharedState, getProcessor) {
     if (!located) {
       if (isBot) {
         console.warn(`[KILL API] BOT GATE kill=${id} no date`);
+        res.set("Cache-Control", "no-store");
         return res.status(410).json({ error: "Unavailable" });
       }
 
@@ -200,6 +201,7 @@ function startWebServer(esi, statsManager, sharedState, getProcessor) {
 
       located = await killLocator.recoverOldKill(id);
       if (located.error) {
+        res.set("Cache-Control", "no-store");
         return res.status(404).json({ Error: located.error });
       }
     }
@@ -226,6 +228,7 @@ function startWebServer(esi, statsManager, sharedState, getProcessor) {
         (await hashIndex.getHashById(id)) ||
         (await hashCache.getHashFromShard(date, id));
       if (!hash) {
+        res.set("Cache-Control", "no-store");
         return res.status(404).json({
           error: `Kill ${id} not found in archive - CTRL + F5 incase not cached yet - for ${date}.`,
         });
@@ -233,6 +236,7 @@ function startWebServer(esi, statsManager, sharedState, getProcessor) {
 
       const killmail = await killmailCache.get(id, hash);
       if (!killmail) {
+        res.set("Cache-Control", "no-store");
         return res.status(502).json({
           error: "Failed to fetch killmail - CTRL + F5 incase not cached yet.",
         });
@@ -249,6 +253,7 @@ function startWebServer(esi, statsManager, sharedState, getProcessor) {
       res.json(payload);
     } catch (err) {
       console.error(`[KILL API] Error resolving ${date}/${id}: ${err.message}`);
+      res.set("Cache-Control", "no-store");
       res.status(500).json({ error: "Internal error resolving killmail." });
     }
   }
@@ -279,7 +284,7 @@ function startWebServer(esi, statsManager, sharedState, getProcessor) {
     }
 
     if (helpers.isBot(req)) {
-      res.set("Cache-Control", "public, max-age=300");
+      res.set("Cache-Control", "no-store");
       return res
         .status(503)
         .json({ error: "Archive view unavailable to crawlers." });
