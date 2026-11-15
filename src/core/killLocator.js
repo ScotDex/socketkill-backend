@@ -7,6 +7,7 @@ const hashCache = require("../state/hashCache");
 const hashIndex = require("../state/hashIndex");
 const killmailCache = require("../state/killmailCache");
 const helpers = require("./helpers");
+const archiveStore = require("./archiveStore");
 
 // Looks in hashCache, then R2, then the hash index.
 // Returns { date, hash } or null if the kill is not known locally.
@@ -73,4 +74,28 @@ async function recoverFromZkill(id) {
   }
 }
 
-module.exports = { findKillLocally, recoverFromZkill };
+async function recoverFromArchive(id) {
+  const hash = await archiveStore.getArchivedHash(id);
+  if (!hash) return null;
+
+  try {
+    const km = await killmailCache.get(id, hash);
+    if (!km?.killmail_time) return null;
+    const date = km.killmail_time.slice(0, 10);
+    console.log(`[KILL API] Archive recovered ${id}, date=${date}`);
+    return { date, hash };
+  } catch (err) {
+    console.warn(`[KILL API] Archive hash unresolvable for ${id}: ${err.message}`);
+    return null;
+  }
+}
+
+// Archive first, zKill only if the archive has nothing.
+// Same return shape as recoverFromZkill, so the caller doesn't change.
+//
+// NOT GATED. Callers must pass the bot check, Turnstile and zkillLimit first.
+async function recoverOldKill(id) {
+  return (await recoverFromArchive(id)) ?? recoverFromZkill(id);
+}
+
+module.exports = { findKillLocally, recoverFromZkill, recoverFromArchive, recoverOldKill };

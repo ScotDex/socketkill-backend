@@ -14,6 +14,7 @@ services:
       - "./data:/usr/src/app/data"
       #- "./ssl:/usr/src/app/ssl"
       - "./src/public:/usr/src/app/public"
+      - "/root/sk-archive/out/hashidx:/archive/hashidx:ro"
     deploy:
       resources:
         limits:

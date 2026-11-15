@@ -198,7 +198,7 @@ function startWebServer(esi, statsManager, sharedState, getProcessor) {
         return res.status(503).json({ error: "Archive busy — retry shortly." });
       }
 
-      located = await killLocator.recoverFromZkill(id);
+      located = await killLocator.recoverOldKill(id);
       if (located.error) {
         return res.status(404).json({ Error: located.error });
       }
