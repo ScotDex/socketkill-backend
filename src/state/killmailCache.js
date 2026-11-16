@@ -1,12 +1,12 @@
 const talker = require("../network/agent");
-const r2 = require("../network/r2Writer");
-
 const MAX_ENTRIES = 5000;
 const ESI_BASE = "https://esi.evetech.net/killmails";
 const ESI_HEADERS = { "X-Compatibility-Date": "2025-12-16" };
-
 const cache = new Map();
 const inflight = new Map();
+
+
+
 
 function lruGet(killID) {
     if (!cache.has(killID)) return null;
@@ -16,6 +16,12 @@ function lruGet(killID) {
     return value;
 }
 
+async function fetchFromESI(killID, hash) {
+    const url = `${ESI_BASE}/${killID}/${hash}/`;
+    const res = await talker.get(url, { headers: ESI_HEADERS, timeout: 5000 });
+    return res.data;
+}
+
 function lruSet(killID, value) {
     if (cache.has(killID)) cache.delete(killID);
     cache.set(killID, value);
@@ -23,16 +29,6 @@ function lruSet(killID, value) {
         const oldest = cache.keys().next().value;
         cache.delete(oldest);
     }
-}
-
-async function fetchFromESI(killID, hash) {
-    const cached = await r2.get(`killmails/${killID}.json`);
-    if (cached) return cached;
-
-    const url = `${ESI_BASE}/${killID}/${hash}/`;
-    const res = await talker.get (url, { headers: ESI_HEADERS, timeout: 5000 });
-
-    return res.data;
 }
 
 async function get(killID, hash) {

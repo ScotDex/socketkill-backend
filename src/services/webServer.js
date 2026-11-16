@@ -156,26 +156,33 @@ function startWebServer(esi, statsManager, sharedState, getProcessor) {
   async function handleKillDetail(req, res) {
     const id = parseInt(req.params.killID);
     if (!Number.isFinite(id) || id <= 0) {
+      res.set("Cache-Control", "no-store");
       return res.status(400).json({ error: "Invalid killID." });
     }
 
     const isBot = helpers.isBot(req);
     logKillEntry(req, id, isBot);
 
+    // Gate: bots only get whale kills
     if (isBot && !(await hashCache.isWhale(id, WHALE_THRESHOLD))) {
       console.warn(`[KILL API] BOT GATE kill=${id}`);
       res.set("Cache-Control", "no-store");
       return res.status(410).json({ error: "Unavailable" });
     }
 
-    let located = req.params.date
-      ? { date: req.params.date, hash: null }
-      : await killLocator.findKillLocally(id);
+    // Locate: today's memory, then the local archive, then the live index.
+    const found = await killLocator.locateKill(id);
+    if (!found) {
+      console.log(`[KILL API] MISS kill=${id}`);
+      res.set("Cache-Control", "no-store");
+      return res.status(404).json({ error: "Kill not found." });
+    }
 
-
-    if (!located) {
+    // Archive kills are gated before anything costs money.
+    // Order matters: bot check -> Turnstile -> archive budget.
+    if (found.source === "archive") {
       if (isBot) {
-        console.warn(`[KILL API] BOT GATE kill=${id} no date`);
+        console.warn(`[KILL API] BOT GATE kill=${id} archive`);
         res.set("Cache-Control", "no-store");
         return res.status(410).json({ error: "Unavailable" });
       }
@@ -187,56 +194,32 @@ function startWebServer(esi, statsManager, sharedState, getProcessor) {
       }
 
       if (!archiveLimit.tryTake()) {
-        console.warn(`[KILL API] FAILOVER LIMIT kill=${id}`);
+        console.warn(`[KILL API] ARCHIVE LIMIT kill=${id}`);
         res.set("Cache-Control", "no-store");
-        res.set("Retry-After", "60");
+        res.set("Retry-After", "30");
         return res.status(503).json({ error: "Archive busy — retry shortly." });
       }
-
-      located = await killLocator.recoverOldKill(id);
-      if (located.error) {
-        res.set("Cache-Control", "no-store");
-        return res.status(404).json({ Error: located.error });
-      }
     }
 
-    const { date, hash: recoveredHash } = located;
-
-    const isToday = date === helpers.todayUTC();
-    if (!isToday) {
-      const cached = await r2
-        .get(`kill-responses/${date}/${id}.json`)
-        .catch(() => null);
-      if (cached) {
-        res.set("Cache-Control", IMMUTABLE);
-        console.log(`[KILL API] CACHE kill=${id} date=${date}`);
-        return res.json(cached);
-      }
-    }
-
+    // Fetch, resolve and send. The edge cache keeps the result.
     try {
-      const hash =
-        recoveredHash ||
-        (await hashIndex.getHashById(id)) ||
-        (await hashCache.getHashFromShard(date, id));
-      if (!hash) {
-        res.set("Cache-Control", "no-store");
-        return res.status(404).json({
-          error: `Kill ${id} not found in archive - CTRL + F5 incase not cached yet - for ${date}.`,
-        });
-      }
-
-      const killmail = await killmailCache.get(id, hash);
-      if (!killmail) {
+      const killmail = await killmailCache.get(id, found.hash);
+      if (!killmail?.killmail_time) {
         res.set("Cache-Control", "no-store");
         return res.status(502).json({
           error: "Failed to fetch killmail - CTRL + F5 incase not cached yet.",
         });
       }
 
+      const date = killmail.killmail_time.slice(0, 10);
+      const isToday = date === helpers.todayUTC();
+      if (found.source !== "today") {
+        console.log(`[KILL API] ${found.source.toUpperCase()} kill=${id} date=${date}`);
+      }
+
       const payload = await killmailResolver.resolveKillDetail(
         killmail,
-        hash,
+        found.hash,
         id,
         esi,
       );
@@ -244,7 +227,7 @@ function startWebServer(esi, statsManager, sharedState, getProcessor) {
       setCacheHeader(res, { isToday, todayMaxAge: 60 });
       res.json(payload);
     } catch (err) {
-      console.error(`[KILL API] Error resolving ${date}/${id}: ${err.message}`);
+      console.error(`[KILL API] Error resolving ${id}: ${err.message}`);
       res.set("Cache-Control", "no-store");
       res.status(500).json({ error: "Internal error resolving killmail." });
     }

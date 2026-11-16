@@ -173,4 +173,10 @@ async function isWhale(killID, threshold, days = 8) {
   return false;
 }
 
-module.exports = { prime, set, get, getShipID, flush, rotateIfNeeded, getEntry, getHashFromShard, getAllToday, findDateForKill, search, isWhale };
+function newestId() {
+  let max = 0;
+  for (const id of cache.keys()) if (id > max) max = id;
+  return max;
+}
+
+module.exports = { prime, set, get, getShipID, flush, rotateIfNeeded, getEntry, getHashFromShard, getAllToday, findDateForKill, search, isWhale, newestId };

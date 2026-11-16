@@ -5,7 +5,6 @@ const { clientIp, IMMUTABLE } = require("../core/requestMeta");
 const hashCache = require("../state/hashCache");
 const killmailCache = require("../state/killmailCache");
 const killmailResolver = require("../core/killmailResolver");
-const r2 = require("../network/r2Writer");
 const { renderOgCard } = require("../services/ogCard");
 const {
   renderPageCard,
@@ -28,21 +27,21 @@ module.exports = function ogRoutes(esi) {
   const router = express.Router();
 
   const ENTITY_NAME = {
-  pilot: (id) => esi.getCharacterName(id),
-  corp: (id) => esi.getCorporationName(id),
-  alliance: (id) => esi.getAllianceName(id),
-};
+    pilot: (id) => esi.getCharacterName(id),
+    corp: (id) => esi.getCorporationName(id),
+    alliance: (id) => esi.getAllianceName(id),
+  };
 
-async function resolveEntityName(type, id) {
-  const fn = ENTITY_NAME[type];
-  if (!fn) return null;
-  try {
-    const name = await fn(id);
-    return typeof name === "string" && name.trim() ? name : null;
-  } catch {
-    return null;
+  async function resolveEntityName(type, id) {
+    const fn = ENTITY_NAME[type];
+    if (!fn) return null;
+    try {
+      const name = await fn(id);
+      return typeof name === "string" && name.trim() ? name : null;
+    } catch {
+      return null;
+    }
   }
-}
 
   router.get("/og/entity/:type/:id", ogLimiter, async (req, res) => {
     const { type } = req.params;
@@ -56,7 +55,7 @@ async function resolveEntityName(type, id) {
     try {
       const name = await resolveEntityName(type, id);
       if (!name) {
-        res.set("Cache-Control", "public, max-age=300");
+        res.set("Cache-Control", "no-store");
         return res.status(404).json({ error: "Entity not found" });
       }
 
@@ -98,38 +97,26 @@ async function resolveEntityName(type, id) {
         }
       }
       if (!date) {
-        const km = await r2.get(`killmails/${id}.json`).catch(() => null);
-        if (km?.killmail_time) date = km.killmail_time.slice(0, 10);
-      }
-      if (!date) {
         res.set("Cache-Control", "no-store");
         return res.status(404).json({ error: "Kill not found" });
       }
 
-      const isToday = date === new Date().toISOString().slice(0, 10);
-      let payload = null;
-      if (!isToday) {
-        payload = await r2
-          .get(`kill-responses/${date}/${id}.json`)
-          .catch(() => null);
+      const hash = await hashCache.getHashFromShard(date, id);
+      if (!hash) {
+        res.set("Cache-Control", "no-store");
+        return res.status(404).json({ error: "Kill not found" });
       }
-      if (!payload) {
-        const hash = await hashCache.getHashFromShard(date, id);
-        if (!hash) {
-          res.set("Cache-Control", "no-store");
-          return res.status(404).json({ error: "Kill not found" });
-        }
-        const killmail = await killmailCache.get(id, hash);
-        const s = await killmailResolver.resolveKillSummary(killmail, id, esi);
-        payload = {
-          victim: s.victim,
-          totalValue: s.formattedValue,
-          rawValue: s.rawValue,
-          system: s.system,
-        };
-      }
-      if (!payload?.victim?.shipTypeID || !payload?.victim?.name) {
-        res.set("Cache-Control", "public, max-age=300");
+      const killmail = await killmailCache.get(id, hash);
+      const s = await killmailResolver.resolveKillSummary(killmail, id, esi);
+      const payload = {
+        victim: s.victim,
+        totalValue: s.formattedValue,
+        rawValue: s.rawValue,
+        system: s.system,
+      };
+
+      if (!payload.victim?.shipTypeID || !payload.victim?.name) {
+        res.set("Cache-Control", "no-store");
         return res
           .status(503)
           .json({ error: "Kill still resolving. Retry shortly." });
