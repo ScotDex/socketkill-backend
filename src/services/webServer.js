@@ -340,6 +340,7 @@ function startWebServer(esi, statsManager, sharedState, getProcessor) {
   app.use(require("../routes/entityRoutes")(esi));
   app.use(require("../routes/statsRoutes")(esi));
   app.use(require("../routes/adminRoutes")(getProcessor));
+  app.use(require("../routes/bombeldoRoutes")());
 
   app.use(express.static(PUBLIC_DIR));
   app.get("/", (req, res) => res.redirect(301, "https://socketkill.com"));

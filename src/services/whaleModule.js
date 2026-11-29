@@ -10,6 +10,7 @@ const NewsEmbedFactory = require("./genericFactory");
 const bombeldoFactory = require('./bombeldoFactoryV2');
 const { renderOgCard } = require('../services/ogCard');
 const ayaFactory = require('./ayaFactory');
+const bombeldoTotals = require('../services/bombeldoTotals');
 
 
 let channels = {};
@@ -113,6 +114,7 @@ module.exports = async (killmail, names) => {
     const isBombeldoKill = !isBombeldoDeath && killmail.attackers?.some(a => BOMBELDO_TRACKED_CHARACTERS.includes(a.character_id));
 
     if (isBombeldoDeath || isBombeldoKill) {
+        bombeldoTotals.record(killmail, names, isBombeldoDeath);
         categoryPosts.push(postBombeldo(killmail,  names, isBombeldoDeath));
     }
 

@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Bombeldo – December Totals</title>
+  <style>
+    html, body {
+      margin: 0;
+      height: 100%;
+      background: transparent;
+      overflow: hidden;
+    }
+
+    body {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 3vw;
+      font-family: "Arial Black", Arial, sans-serif;
+      font-weight: 900;
+      font-size: 3.2vw;
+      font-variant-numeric: tabular-nums;
+      color: #fff;
+      white-space: nowrap;
+      text-shadow:
+        -0.05em -0.05em 0 #000,  0.05em -0.05em 0 #000,
+        -0.05em  0.05em 0 #000,  0.05em  0.05em 0 #000,
+         0      0.08em  0.15em rgba(0, 0, 0, 0.6);
+    }
+
+    .kills  { color: #22c55e; }
+    .losses { color: #ef4444; }
+  </style>
+</head>
+<body>
+  <span>ISK Kills: <span class="kills" id="kills">0</span></span>
+  <span>ISK Losses: <span class="losses" id="losses">0</span></span>
+
+<script>
+  const TOTALS_PATH = '/api/bombeldo/totals';
+  const REFRESH_MS = 60_000;
+
+  const ISK_UNITS = [[1e12, 't'], [1e9, 'b'], [1e6, 'm'], [1e3, 'k']];
+
+  function formatIsk(value) {
+    for (const [size, suffix] of ISK_UNITS) {
+      if (value >= size) {
+        return (value / size).toFixed(1).replace(/\.0$/, '') + suffix;
+      }
+    }
+    return String(Math.round(value));
+  }
+
+  function sumTotals(kills) {
+    let killValue = 0;
+    let lossValue = 0;
+    for (const entry of Object.values(kills)) {
+      if (!Number.isFinite(entry.value) || typeof entry.isDeath !== 'boolean') {
+        console.warn('Skipping malformed entry', entry);
+        continue;
+      }
+      if (entry.isDeath) lossValue += entry.value;
+      else killValue += entry.value;
+    }
+    return { killValue, lossValue };
+  }
+
+  function render(kills) {
+    const { killValue, lossValue } = sumTotals(kills);
+    document.getElementById('kills').textContent = formatIsk(killValue);
+    document.getElementById('losses').textContent = formatIsk(lossValue);
+  }
+
+  function currentMonth() {
+    return new Date().toISOString().slice(0, 7);   // UTC = EVE time
+  }
+
+  async function refresh() {
+    try {
+      const url = `${TOTALS_PATH}?month=${currentMonth()}&t=${Date.now()}`;
+      const res = await fetch(url, { cache: 'no-store' });
+
+      if (res.status === 404) {
+        render({});   // no kills this month yet, so show 0
+        return;
+      }
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+      const data = await res.json();
+      if (typeof data.kills !== 'object' || data.kills === null) {
+        throw new Error('Totals file has no kills object');
+      }
+      render(data.kills);
+    } catch (err) {
+      console.error('Totals refresh failed, keeping last values:', err);
+    }
+  }
+
+  refresh();
+  setInterval(refresh, REFRESH_MS);
+</script>
+</body>
+</html>
