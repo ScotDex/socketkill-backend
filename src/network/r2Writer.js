@@ -36,4 +36,17 @@ async function get(key) {
         }
 }
 
-module.exports = { put, get };
+
+// Like get(), but only a 404 returns null. Any other failure throws,
+// so callers can't mistake an outage for a missing file.
+async function getStrict(key) {
+        const res = await fetch(`${CF_BASE()}/${key}`, {
+                method: 'GET',
+                headers: headers()
+        });
+        if (res.status === 404) return null;
+        if (!res.ok) throw new Error(`GET ${key} — ${res.status}`);
+        return res.json();
+}
+
+module.exports = { put, get, getStrict };
