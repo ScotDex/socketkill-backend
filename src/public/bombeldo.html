@@ -2,10 +2,11 @@
 <html lang="en">
 <head>
 
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@900&display=swap" rel="stylesheet">
+<head>
   <meta charset="utf-8">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@900&display=swap" rel="stylesheet">
   <title>Bombeldo – December Totals</title>
   <style>
     html, body {
@@ -42,18 +43,17 @@
 
 <script>
   const TOTALS_PATH = '/api/bombeldo/totals';
-  const REFRESH_MS = 60_000;
+  const REFRESH_MS = 10_000;
 
   const ISK_UNITS = [[1e12, 't'], [1e9, 'b'], [1e6, 'm'], [1e3, 'k']];
 
   function formatIsk(value) {
-    for (const [size, suffix] of ISK_UNITS) {
-      if (value >= size) {
-        return (value / size).toFixed(1).replace(/\.0$/, '') + suffix;
-      }
-    }
-    return String(Math.round(value));
+  for (const [size, suffix] of ISK_UNITS) {
+    const scaled = Math.round((value / size) * 10) / 10;
+    if (scaled >= 1) return String(scaled) + suffix;
   }
+  return String(Math.round(value));
+}
 
   function sumTotals(kills) {
     let killValue = 0;
@@ -76,7 +76,7 @@
   }
 
   function currentMonth() {
-    return new Date().toISOString().slice(0, 7);   // UTC = EVE time
+    return new Date().toISOString().slice(0, 7);   
   }
 
   async function refresh() {
@@ -85,7 +85,7 @@
       const res = await fetch(url, { cache: 'no-store' });
 
       if (res.status === 404) {
-        render({});   // no kills this month yet, so show 0
+        render({});   
         return;
       }
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
