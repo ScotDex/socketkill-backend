@@ -82,12 +82,12 @@
     return { killValue, lossValue };
   }
 
-  const show = { kills: null, losses: null };
+  const shown = { kills: null, losses: null };
 
   function setValue(id, value) {
     const el = document.getElementById(id);
-    const previous = show[id];
-    show[id] = value;
+    const previous = shown[id];
+    shown[id] = value;
     el.textContent = formatIsk(value);
 
     if (previous !== null && value > previous) {
