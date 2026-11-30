@@ -1,14 +1,19 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-
-<head>
   <meta charset="utf-8">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@900&display=swap" rel="stylesheet">
   <title>Bombeldo – December Totals</title>
   <style>
+
+    :root {
+      --size: 3.2vw;
+      --kill-colour: #22c55e;
+      --loss-colour: #ef4444;
+    }
+
     html, body {
       margin: 0;
       height: 100%;
@@ -20,21 +25,29 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      gap: 3vw;
+      gap: 1em;
       font-family: "Source Sans 3", "Arial Black", Arial, sans-serif;
       font-weight: 900;
-      font-size: 3.2vw;
+      font-size: var(--size);
       font-variant-numeric: tabular-nums;
       color: #fff;
       white-space: nowrap;
       text-shadow:
         -0.05em -0.05em 0 #000,  0.05em -0.05em 0 #000,
-        -0.05em  0.05em 0 #000,  0.05em  0.05em 0 #000,
-         0      0.08em  0.15em rgba(0, 0, 0, 0.6);
+        -0.05em  0.05em 0 #000,  0.05em  0.05em 0 #000;
     }
+      .kills, .losses { display: inline-block; }
+      .kills  { color: var(--kill-colour); }
+      .losses { color: var(--loss-colour); }
 
-    .kills  { color: #22c55e; }
-    .losses { color: #ef4444; }
+      .drop { animation: drop 0.6s cubic-bezier(.3, 1.4, .5, 1); }
+
+@keyframes drop {
+  0%   { transform: translateY(-120%); opacity: 0; }
+  60%  { opacity: 1; }
+  100% { transform: translateY(0); }
+}
+
   </style>
 </head>
 <body>
@@ -69,10 +82,25 @@
     return { killValue, lossValue };
   }
 
+  const show = { kills: null, losses: null };
+
+  function setValue(id, value) {
+    const el = document.getElementById(id);
+    const previous = show[id];
+    show[id] = value;
+    el.textContent = formatIsk(value);
+
+    if (previous !== null && value > previous) {
+      el.classList.remove('drop');
+      void el.offsetWidth;
+      el.classList.add('drop');
+    }
+  }
+
   function render(kills) {
     const { killValue, lossValue } = sumTotals(kills);
-    document.getElementById('kills').textContent = formatIsk(killValue);
-    document.getElementById('losses').textContent = formatIsk(lossValue);
+    setValue('kills', killValue);
+    setValue('losses', lossValue);
   }
 
   function currentMonth() {
