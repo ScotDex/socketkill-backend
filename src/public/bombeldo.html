@@ -10,8 +10,8 @@
 
     :root {
       --size: 3.2vw;
-      --kill-colour: #22c55e;
-      --loss-colour: #ef4444;
+      --kill-colour: #27bb36;
+      --loss-colour: #ea3829;
     }
 
     html, body {
@@ -36,7 +36,7 @@
         -0.05em -0.05em 0 #000,  0.05em -0.05em 0 #000,
         -0.05em  0.05em 0 #000,  0.05em  0.05em 0 #000;
     }
-      .kills, .losses { display: inline-block; }
+      .kills, .losses { display: inline-block; will-change: transform; }
       .kills  { color: var(--kill-colour); }
       .losses { color: var(--loss-colour); }
 
