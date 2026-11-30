@@ -3,7 +3,6 @@ const rateLimit = require('express-rate-limit');
 const { ipKeyGenerator } = require('express-rate-limit');
 const { clientIp } = require('../core/requestMeta');
 const axios = require('../network/agent');
-const ytPoller = require('./ytPoller');
 
 const router = express.Router();
 
@@ -55,7 +54,4 @@ router.get('/api/yt/resolve', resolveLimiter, async (req, res) => {
   }
 });
 
-module.exports = (ioInstance) => {
-  ytPoller.attach(ioInstance);
-  return router;
-};
+module.exports = router;

@@ -2,14 +2,10 @@ const express = require('express');
 const rateLimit = require('express-rate-limit');
 const { ipKeyGenerator } = require('express-rate-limit');
 const { clientIp } = require('../core/requestMeta');
-const kickVerify = require('./kickVerify');
 const kickAuth = require('./kickAuth');
-const kickSubs = require('./kickSubs');
 const axios = require('../network/agent');
 
 const router = express.Router();
-let io = null;
-kickVerify.loadKey().catch(err => console.error('[KICK WH] key load failed:', err.message));
 kickAuth.getToken().catch(err => console.error('[KICK AUTH] failed:', err.response?.data || err.message));
 
 const pingLimiter = rateLimit({
@@ -55,43 +51,6 @@ router.get('/api/kick/resolve', resolveLimiter, async (req, res) => {
   }
 });
 
-function toOverlayMessage(event) {
-  const s = event.sender || {};
-  const badges = (s.identity?.badges || []).map(b => `${b.type}/1`).join(',');
-  return {
-    platform: 'kick',
-    user: 'kick:' + (s.channel_slug || String(s.user_id)),
-    text: typeof event.content === 'string' ? event.content : '',
-    tags: {
-      'display-name': s.username,
-      color: s.identity?.username_color || '',
-      badges,
-    },
-  };
-}
-
-router.post('/kick/webhook', express.raw({ type: 'application/json', limit: '64kb' }), (req, res) => {
-  res.status(200).end();
-
-  if (!Buffer.isBuffer(req.body)) return;
-
-  const result = kickVerify.verify(req.headers, req.body);
-  if (result !== 'ok') return console.warn(`[KICK WH] rejected: ${result}`);
-
-    console.log('[KICK WH] verified', req.get('kick-event-type'));
-
-  if (!io || req.get('kick-event-type') !== 'chat.message.sent') return;
-
-  try {
-    const event = JSON.parse(req.body.toString('utf8'));
-    const id = event?.broadcaster?.user_id;
-    if (Number.isInteger(id)) io.to(`kick:${id}`).emit('kick:chat', toOverlayMessage(event))
-  } catch (err) {
-    console.warn('[KICK WH] emit failed:', err.message);
-  }
-
-  });
-
 router.post('/api/overlay-ping', pingLimiter, express.text({ type: 'text/plain', limit: '1kb' }), (req, res) => {
   res.status(204).end();
 
@@ -109,8 +68,4 @@ router.post('/api/overlay-ping', pingLimiter, express.text({ type: 'text/plain',
   console.log(`[OVERLAY PING] channel=${channel} v=${v}`);
 });
 
-   module.exports = (ioInstance) => {
-     io = ioInstance;
-     kickSubs.attach(io);
-     return router;
-   };
+module.exports = router;

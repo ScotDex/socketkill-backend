@@ -148,8 +148,8 @@ function startWebServer(esi, statsManager, sharedState, getProcessor) {
   });
 
   // Feature routes that need the socket server
-  app.use(require("./overlayRoutes")(io));
-  app.use(require("./ytRoutes")(io));
+  app.use(require("./overlayRoutes"));
+  app.use(require("./ytRoutes"));
 
   app.use(express.json());
 
