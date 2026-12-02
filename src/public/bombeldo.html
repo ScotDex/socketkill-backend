@@ -12,7 +12,7 @@
   --size: 3.2vw;
   --outline: 0.03em;
   --kill-colour: #27bb36;
-  --loss-colour: #ea3829;
+  --loss-colour: #27bb36;
 }
 
     html, body {
@@ -54,8 +54,7 @@
   </style>
 </head>
 <body>
-  <span>ISK Kills: <span class="kills" id="kills">0</span></span>
-  <span>ISK Losses: <span class="losses" id="losses">0</span></span>
+  <span>Gifts Redistributed: <span class="losses" id="losses">0</span></span>
 
 <script>
   const TOTALS_PATH = '/api/bombeldo/totals';
@@ -85,7 +84,7 @@
     return { killValue, lossValue };
   }
 
-  const shown = { kills: null, losses: null };
+  const shown = { losses: null };
 
   function setValue(id, value) {
     const el = document.getElementById(id);
@@ -100,9 +99,8 @@
     }
   }
 
-  function render(kills) {
-    const { killValue, lossValue } = sumTotals(kills);
-    setValue('kills', killValue);
+    function render(kills) {
+    const { lossValue } = sumTotals(kills);
     setValue('losses', lossValue);
   }
 
