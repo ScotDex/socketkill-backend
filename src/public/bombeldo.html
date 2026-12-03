@@ -13,6 +13,7 @@
   --outline: 0.03em;
   --kill-colour: #27bb36;
   --loss-colour: #27bb36;
+  --bar: 0.08em;
 }
 
     html, body {
@@ -45,6 +46,19 @@
 
       .drop { animation: drop 0.6s cubic-bezier(.3, 1.4, .5, 1); }
 
+      .panel { display: flex; flex-direction: column; gap: 0.15em; }
+
+.track { height: var(--bar); background: #000; }
+
+.fill {
+  height: 100%;
+  width: 0;
+  background: var(--loss-colour);
+  transition: width 0.6s ease-out;
+}
+
+.goal { font-size: 0.4em; text-align: center; line-height: 1.2; }
+
 @keyframes drop {
   0%   { transform: translateY(-120%); opacity: 0; }
   60%  { opacity: 1; }
@@ -54,7 +68,11 @@
   </style>
 </head>
 <body>
-  <span>Gifts Redistributed: <span class="losses" id="losses">0</span></span>
+  <div class="panel">
+    <span>Gifts Redistributed: <span class="losses" id="losses">0</span></span>
+    <div class="track"><div class="fill" id="fill"></div></div>
+<span class="goal"> <span id="pct">0%</span><br>1 Trillion</span>
+  </div> 
 
 <script>
   const TOTALS_PATH = '/api/bombeldo/totals';
@@ -99,9 +117,25 @@
     }
   }
 
+    const GOAL = 1e12;
+
+  function formatPercent(percent) {
+    if (percent === 0) return '0%';
+    if (percent < 1) return percent.toFixed(2) + '%';
+    if (percent < 10) return percent.toFixed(1) + '%';
+    return Math.round(percent) + '%';
+  }
+
+  function setProgress(value) {
+    const percent = Math.min(100, (value / GOAL) * 100);
+    document.getElementById('fill').style.width = percent + '%';
+    document.getElementById('pct').textContent = formatPercent(percent);
+  }
+
     function render(kills) {
     const { lossValue } = sumTotals(kills);
     setValue('losses', lossValue);
+    setProgress(lossValue);
   }
 
   function currentMonth() {
