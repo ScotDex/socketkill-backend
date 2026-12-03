@@ -13,7 +13,7 @@
   --outline: 0.03em;
   --kill-colour: #27bb36;
   --loss-colour: #27bb36;
-  --bar: 0.08em;
+  --bar: 0.4em;
 }
 
     html, body {
@@ -27,28 +27,24 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      gap: 1em;
       font-family: "Source Sans 3", "Arial Black", Arial, sans-serif;
       font-weight: 900;
       font-size: var(--size);
       font-variant-numeric: tabular-nums;
       color: #fff;
-      white-space: nowrap;
+      white-space: nowrap;}
+          body, .goal, .pct {
       text-shadow:
-  calc(var(--outline) * -1) calc(var(--outline) * -1) 0 #000,
-  var(--outline)            calc(var(--outline) * -1) 0 #000,
-  calc(var(--outline) * -1) var(--outline)            0 #000,
-  var(--outline)            var(--outline)            0 #000;
+        calc(var(--outline) * -1) calc(var(--outline) * -1) 0 #000,
+        var(--outline)            calc(var(--outline) * -1) 0 #000,
+        calc(var(--outline) * -1) var(--outline)            0 #000,
+        var(--outline)            var(--outline)            0 #000;
     }
-      .kills, .losses { display: inline-block; will-change: transform; }
-      .kills  { color: var(--kill-colour); }
-      .losses { color: var(--loss-colour); }
+    .losses { display: inline-block; will-change: transform; color: var(--loss-colour); }
 
-      .drop { animation: drop 0.6s cubic-bezier(.3, 1.4, .5, 1); }
-
-      .panel { display: flex; flex-direction: column; gap: 0.15em; }
-
-.track { height: var(--bar); background: #000; }
+  .drop { animation: drop 0.6s cubic-bezier(.3, 1.4, .5, 1); }
+  .panel { display: flex; flex-direction: column; gap: 0.1em; line-height: 1; }
+  .track { position: relative; height: var(--bar); background: #000; }
 
 .fill {
   height: 100%;
@@ -56,8 +52,17 @@
   background: var(--loss-colour);
   transition: width 0.6s ease-out;
 }
+    .pct {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.28em;
+      --outline: 0.06em;
+    }
 
-.goal { font-size: 0.4em; text-align: center; line-height: 1.2; }
+    .goal { --outline: 0.06em; font-size: 0.4em; text-align: center; }
 
 @keyframes drop {
   0%   { transform: translateY(-120%); opacity: 0; }
@@ -70,8 +75,11 @@
 <body>
   <div class="panel">
     <span>Gifts Redistributed: <span class="losses" id="losses">0</span></span>
-    <div class="track"><div class="fill" id="fill"></div></div>
-<span class="goal"> <span id="pct">0%</span><br>1 Trillion</span>
+    <div class="track">
+      <div class="fill" id="fill"></div>
+      <span class="pct" id="pct">0%</span>
+    </div>
+    <span class="goal">1 Trillion</span>
   </div> 
 
 <script>
